@@ -217,6 +217,7 @@
         <ul class="nav-links">
             <li class="nav-item"><a href="admin.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
             <li class="nav-item"><a href="gerer-produits.html" class="nav-link active"><i class="fa-solid fa-boxes-stacked"></i> Gérer les Produits</a></li>
+            <li class="nav-item"><a href="javascript:void(0)" onclick="openCategoriesModal()" class="nav-link"><i class="fa-solid fa-tags"></i> Catégories</a></li>
             <li class="nav-item"><a href="index.html" class="nav-link" target="_blank"><i class="fa-solid fa-store"></i> Voir le Site</a></li>
             <li class="nav-item"><a href="login.html" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</a></li>
         </ul>
@@ -258,7 +259,8 @@
                     </select>
                 </div>
             </div>
-            <div style="display:flex;gap:10px">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button class="btn btn-outline" onclick="openCategoriesModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight: 600;"><i class="fa-solid fa-tags"></i> Gérer les catégories</button>
                 <button class="btn btn-outline" onclick="clearFilters()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
             </div>
         </div>
@@ -378,8 +380,129 @@
         </div>
     </div>
 
+    <!-- Categories Management Modal -->
+    <div class="modal-overlay" id="categoriesModal">
+        <div class="modal" style="max-width: 750px;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-tags" style="color: var(--primary); font-size: 1.3rem;"></i>
+                    <h3 style="margin: 0;">Gestion des Catégories de Produits</h3>
+                </div>
+                <button class="close-modal" onclick="closeCategoriesModal()" aria-label="Fermer">&times;</button>
+            </div>
+            <div class="modal-body">
+                
+                <!-- Header bar with counter and Add button -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid var(--border);">
+                    <div>
+                        <p style="color: var(--text-light); font-size: 0.85rem; margin: 0;">Organisez vos produits par catégories (ajouter, modifier, supprimer).</p>
+                        <span id="catCountBadge" style="display: inline-block; font-size: 0.75rem; font-weight: 700; color: var(--primary); background: rgba(220, 20, 60, 0.15); padding: 2px 10px; border-radius: 12px; margin-top: 5px;">0 catégorie</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="btnShowAddCategory" onclick="toggleCategoryForm(true)">
+                        <i class="fa-solid fa-plus"></i> Nouvelle Catégorie
+                    </button>
+                </div>
+
+                <!-- Add/Edit Category Form (Collapsible) -->
+                <div id="categoryFormContainer" style="display: none; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 24px; animation: fadeIn 0.2s;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <h4 id="categoryFormTitle" style="font-size: 1rem; color: var(--text); display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-circle-plus" style="color: var(--primary);"></i> Ajouter une catégorie
+                        </h4>
+                        <button type="button" onclick="toggleCategoryForm(false)" style="background: none; border: none; color: var(--text-light); cursor: pointer; font-size: 1.1rem;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    
+                    <form id="categoryForm" onsubmit="handleCategorySubmit(event)">
+                        <input type="hidden" id="categoryEditId">
+                        <input type="hidden" id="categoryOldName">
+
+                        <div class="form-group">
+                            <label class="form-label">Nom de la catégorie *</label>
+                            <input type="text" id="categoryNameInput" class="form-control" placeholder="Ex: Protéines whey, Créatine, Accessoires..." required>
+                        </div>
+
+                        <!-- Image input with URL / Upload modes -->
+                        <div class="form-group">
+                            <label class="form-label">Image de la catégorie (Optionnelle)</label>
+                            <div class="image-mode-toggle">
+                                <button type="button" id="catImageModeUrl" class="btn btn-primary" onclick="setCatImageMode('url')">
+                                    <i class="fa-solid fa-link"></i> URL
+                                </button>
+                                <button type="button" id="catImageModeUpload" class="btn btn-outline" onclick="setCatImageMode('upload')">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Upload
+                                </button>
+                            </div>
+
+                            <!-- URL Mode -->
+                            <div id="catImageUrlContainer">
+                                <input type="url" id="categoryImageUrlInput" class="form-control" placeholder="https://example.com/image.jpg">
+                            </div>
+
+                            <!-- Upload Mode -->
+                            <div id="catImageUploadContainer" style="display: none;">
+                                <input type="file" id="categoryImageFileInput" class="form-control" accept="image/*" style="padding: 8px; cursor: pointer;">
+                                <div id="catImagePreviewContainer" class="image-preview-container" style="margin-top: 10px; display: none;">
+                                    <p style="font-size: 0.75rem; color: var(--text-light); margin-bottom: 4px;">Aperçu:</p>
+                                    <img id="catPreviewImg" src="" alt="Aperçu catégorie" style="max-height: 100px; border-radius: var(--radius); border: 1px solid var(--border);">
+                                </div>
+                            </div>
+                            <input type="hidden" id="categoryImageFinal">
+                            <p class="upload-hint"><i class="fa-solid fa-circle-info"></i> JPG, PNG ou WebP recommandé</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Description (Optionnelle)</label>
+                            <textarea id="categoryDescInput" class="form-control" rows="2" placeholder="Courte description pour vos clients..."></textarea>
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+                            <button type="button" class="btn btn-outline" onclick="toggleCategoryForm(false)">Annuler</button>
+                            <button type="submit" class="btn btn-primary" id="btnSaveCategorySubmit">
+                                <i class="fa-solid fa-check"></i> Enregistrer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Categories List Search -->
+                <div style="margin-bottom: 14px; position: relative;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: 0.85rem;"></i>
+                    <input type="text" id="catSearchInput" class="form-control" placeholder="Filtrer les catégories..." style="padding-left: 36px; font-size: 0.85rem;" oninput="filterCategoriesList()">
+                </div>
+
+                <!-- Categories Table / List -->
+                <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border); background: var(--surface);">
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light); width: 60px;">Image</th>
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light);">Nom</th>
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light); width: 100px;">Produits</th>
+                                <th style="padding: 10px 14px; text-align: right; font-size: 0.75rem; color: var(--text-light); width: 110px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="categoriesTableBody">
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: 30px; color: var(--text-light);">
+                                    <i class="fa-solid fa-circle-notch fa-spin" style="margin-right: 8px;"></i> Chargement des catégories...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeCategoriesModal()">Fermer</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="firebase-config.js"></script>
     <script type="module" src="db-service.js"></script>
+    <script type="module" src="categories-manager.js"></script>
     <script type="module" src="gerer-produits.js"></script>
     
     <!-- Scripts Responsive -->
@@ -395,9 +518,13 @@
         document.getElementById('editProductModal').addEventListener('click', (e) => {
             if (e.target.id === 'editProductModal') closeEditProductModal();
         });
+        document.getElementById('categoriesModal').addEventListener('click', (e) => {
+            if (e.target.id === 'categoriesModal') closeCategoriesModal();
+        });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeEditProductModal();
+                closeCategoriesModal();
                 if (window.innerWidth <= 1024) document.querySelector('.sidebar').classList.remove('active');
             }
         });

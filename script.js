@@ -94,6 +94,9 @@ async function loadProductsFromFirebase() {
       allFilteredProducts = [...products];
       displayedCount = itemsPerPage;
       
+      // ✅ Charger dynamiquement les cartes de catégories si configurées
+      await loadDynamicCategoriesSlider();
+
       // ✅ Mettre à jour les compteurs de catégories
       updateCategoryCounts();
       
@@ -113,6 +116,60 @@ async function loadProductsFromFirebase() {
   }
 }
 
+// ========== CHARGEMENT DYNAMIQUE DU SLIDER CATÉGORIES ==========
+async function loadDynamicCategoriesSlider() {
+  const slider = document.getElementById('categoriesSlider');
+  if (!slider) return;
+
+  try {
+    const { getCategories } = await import('./db-service.js');
+    const categories = await getCategories();
+    if (!categories || categories.length === 0) return;
+
+    let html = `
+      <!-- Tous les produits -->
+      <div class="category-card active" data-category="all">
+        <div class="category-card-inner">
+          <div class="category-image" style="background: linear-gradient(135deg, #DC143C 0%, #8B0000 100%);">
+            <i class="fa-solid fa-dumbbell"></i>
+          </div>
+          <div class="category-content">
+            <h3>Tous les produits</h3>
+            <p>Découvrez toute notre gamme</p>
+            <span class="category-count" id="count-all">0</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    categories.forEach(cat => {
+      const imgStyle = cat.image ? 
+        `background-image: url('${cat.image}'); background-size: cover; background-position: center; background-repeat: no-repeat;` : 
+        `background: linear-gradient(135deg, #1f1f1f 0%, #111111 100%); display:flex; align-items:center; justify-content:center; color:var(--gb-gold); font-size:2.5rem;`;
+      const fallbackIcon = cat.image ? '' : '<i class="fa-solid fa-tags"></i>';
+
+      html += `
+        <div class="category-card" data-category="${cat.name}">
+          <div class="category-card-inner">
+            <div class="category-image" style="${imgStyle}">
+              ${fallbackIcon}
+            </div>
+            <div class="category-content">
+              <h3>${cat.name}</h3>
+              <p>${cat.description || ''}</p>
+              <span class="category-count" data-cat-name="${cat.name}">0</span>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    slider.innerHTML = html;
+  } catch (err) {
+    console.warn("⚠️ Utilisation des catégories statiques de index.html:", err);
+  }
+}
+
 // ========== CATEGORIES SLIDER FUNCTIONALITY ==========
 function initCategoriesSlider() {
   const slider = document.getElementById('categoriesSlider');
@@ -123,17 +180,17 @@ function initCategoriesSlider() {
   if (!slider || !prevBtn || !nextBtn) return;
   
   // Scroll buttons
-  prevBtn.addEventListener('click', () => {
+  prevBtn.onclick = () => {
     slider.scrollBy({ left: -300, behavior: 'smooth' });
-  });
+  };
   
-  nextBtn.addEventListener('click', () => {
+  nextBtn.onclick = () => {
     slider.scrollBy({ left: 300, behavior: 'smooth' });
-  });
+  };
   
   // Category selection
   cards.forEach(card => {
-    card.addEventListener('click', () => {
+    card.onclick = () => {
       // Remove active from all
       cards.forEach(c => c.classList.remove('active'));
       // Add active to clicked
@@ -142,14 +199,14 @@ function initCategoriesSlider() {
       // Filter products
       const category = card.getAttribute('data-category');
       filterProductsByCategory(category);
-    });
+    };
   });
   
   // Update buttons state based on scroll
-  slider.addEventListener('scroll', () => {
+  slider.onscroll = () => {
     prevBtn.disabled = slider.scrollLeft <= 0;
     nextBtn.disabled = slider.scrollLeft >= (slider.scrollWidth - slider.clientWidth - 10);
-  });
+  };
   
   // Initial state
   prevBtn.disabled = true;
@@ -174,27 +231,30 @@ function filterProductsByCategory(category) {
 // Update category counts
 function updateCategoryCounts(productList = products) {
   const counts = {
-    'all': productList.length,
-    'Protéines whey': 0,
-    'Masse / Gainer': 0,
-    'Acide aminé': 0,
-    'Force / Energie': 0,
-    'Brûleur de graisse': 0
+    'all': productList.length
   };
   
   productList.forEach(product => {
-    if (counts[product.category] !== undefined) {
-      counts[product.category]++;
-    }
+    const cat = product.category || 'Autre';
+    counts[cat] = (counts[cat] || 0) + 1;
   });
   
   // Update counters in slider
-  document.getElementById('count-all').textContent = counts['all'];
-  document.getElementById('count-whey').textContent = counts['Protéines whey'];
-  document.getElementById('count-mass').textContent = counts['Masse / Gainer'];
-  document.getElementById('count-amino').textContent = counts['Acide aminé'];
-  document.getElementById('count-energy').textContent = counts['Force / Energie'];
-  document.getElementById('count-burner').textContent = counts['Brûleur de graisse'];
+  const countAll = document.getElementById('count-all');
+  if (countAll) countAll.textContent = counts['all'] || 0;
+
+  // Dynamic category spans
+  document.querySelectorAll('.category-count[data-cat-name]').forEach(el => {
+    const name = el.getAttribute('data-cat-name');
+    el.textContent = counts[name] || 0;
+  });
+
+  // Legacy static elements fallback
+  if (document.getElementById('count-whey')) document.getElementById('count-whey').textContent = counts['Protéines whey'] || 0;
+  if (document.getElementById('count-mass')) document.getElementById('count-mass').textContent = counts['Masse / Gainer'] || 0;
+  if (document.getElementById('count-amino')) document.getElementById('count-amino').textContent = counts['Acide aminé'] || 0;
+  if (document.getElementById('count-energy')) document.getElementById('count-energy').textContent = counts['Force / Energie'] || 0;
+  if (document.getElementById('count-burner')) document.getElementById('count-burner').textContent = counts['Brûleur de graisse'] || 0;
 }
 
 // ========== AFFICHAGE DES PRODUITS ==========

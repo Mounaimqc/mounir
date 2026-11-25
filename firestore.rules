@@ -12,6 +12,11 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // 📁 Collection 'categories'
+    match /categories/{docId} {
+      allow read, write: if true;
+    }
+
     // 📱 Collection 'fcm_tokens'
     match /fcm_tokens/{tokenId} {
       // Autoriser uniquement la création et la mise à jour des tokens FCM par les clients
