@@ -452,8 +452,18 @@
     }
     .product-quantity { font-size: 0.8rem; font-weight: 600; color: var(--gb-success); display: block; margin-bottom: 16px; min-height: 1.2rem; }
     .product-quantity.out-of-stock { color: var(--gb-danger); }
-    .product-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+    .product-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; gap: 10px; }
     .product-price { font-size: 1.4rem; font-weight: 900; color: var(--gb-text-dark); font-family: 'Montserrat', sans-serif; }
+    .product-price-group { display: flex; flex-direction: column; line-height: 1.15; }
+    .product-old-price { font-size: 0.9rem; color: #888; text-decoration: line-through; font-weight: 600; font-family: 'Montserrat', sans-serif; }
+    .product-new-price { font-size: 1.35rem; font-weight: 900; color: var(--gb-gold); font-family: 'Montserrat', sans-serif; }
+    .promo-badge {
+      position: absolute; top: 14px; right: 14px; z-index: 5;
+      background: linear-gradient(135deg, #DC143C 0%, #8B0000 100%);
+      color: #fff; font-family: 'Montserrat', sans-serif; font-weight: 800;
+      font-size: 0.75rem; padding: 5px 10px; border-radius: 20px;
+      letter-spacing: 0.5px; box-shadow: 0 4px 10px rgba(220, 20, 60, 0.35);
+    }
     .add-to-cart-btn {
       padding: 12px 20px; background: var(--gb-gold); color: var(--gb-white); font-weight: 800;
       text-transform: uppercase; font-size: 0.9rem; border-radius: var(--radius); width: auto;

@@ -54,13 +54,23 @@ function displayProducts(products) {
             `<img src="${p.image}" class="product-img-td" alt="${p.name}" onerror="this.src='https://via.placeholder.com/60'">` : 
             `<div class="product-img-td" style="display:flex;align-items:center;justify-content:center;background:#222;color:#888;"><i class="fa-solid fa-image"></i></div>`;
 
+        const basePrice = parseFloat(p.price) || 0;
+        const promoPrice = parseFloat(p.promoPrice) || 0;
+        const hasPromo = promoPrice > 0 && promoPrice < basePrice;
+        const priceHtml = hasPromo
+            ? `<div style="display:flex; flex-direction:column; gap:2px;">
+                 <span style="text-decoration:line-through; color:var(--text-light); font-size:0.75rem;">${basePrice.toFixed(2)} DA</span>
+                 <span style="font-weight:700; color:#f59e0b;">${promoPrice.toFixed(2)} DA <span style="background:rgba(245,158,11,0.15); padding:1px 6px; border-radius:4px; font-size:0.7rem;">PROMO</span></span>
+               </div>`
+            : `<span style="font-weight:600">${basePrice.toFixed(2)} DA</span>`;
+
         return `
       <tr>
         <td>${imagePreview}</td>
         <td style="font-weight:600">${p.name || 'Sans nom'}</td>
         <td><span style="font-size:.85rem;color:var(--primary);">${p.category || '-'}</span></td>
         <td><span style="font-size:.85rem;color:#10b981;font-weight:600;">${p.brand || '-'}</span></td>
-        <td style="font-weight:600">${(parseFloat(p.price) || 0).toFixed(2)} DA</td>
+        <td>${priceHtml}</td>
         <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
         <td>
           <button onclick="openEditProductModal('${p.id}')" style="padding:6px 12px;background:var(--primary);color:#000;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Modifier</button>
@@ -273,6 +283,77 @@ function initEditFlavorFieldEvents(field, initialImage = '') {
 }
 
 // ==========================================
+// 🏷️ EDIT PROMO HELPERS
+// ==========================================
+
+let editPromoMode = 'price';
+
+function computeEditPromoPrice(basePrice, rawVal, mode) {
+    if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
+    const val = parseFloat(rawVal);
+    if (isNaN(val) || val <= 0) return null;
+    if (isNaN(basePrice) || basePrice <= 0) return NaN;
+    return mode === 'discount' ? (basePrice - val) : val;
+}
+
+function setEditPromoMode(mode) {
+    editPromoMode = mode;
+    const btnPrice = document.getElementById('editPromoModePrice');
+    const btnDiscount = document.getElementById('editPromoModeDiscount');
+    const input = document.getElementById('editProductPromoInput');
+
+    if (btnPrice && btnDiscount) {
+        btnPrice.className = mode === 'price' ? 'btn btn-primary' : 'btn btn-outline';
+        btnDiscount.className = mode === 'discount' ? 'btn btn-primary' : 'btn btn-outline';
+    }
+    if (input) {
+        input.placeholder = mode === 'price'
+            ? 'Ex: 7500 (laisser vide = pas de promo)'
+            : 'Ex: 1000 (montant déduit du prix normal)';
+    }
+    updateEditPromoPreview();
+}
+
+function updateEditPromoPreview() {
+    const preview = document.getElementById('editPromoPreview');
+    const priceInput = document.getElementById('editProductPrice');
+    const promoInput = document.getElementById('editProductPromoInput');
+    if (!preview || !priceInput || !promoInput) return;
+
+    const rawPromo = promoInput.value.trim();
+    const basePrice = parseFloat(priceInput.value);
+
+    if (!rawPromo) {
+        preview.style.color = 'var(--text-light)';
+        preview.innerHTML = 'Aucune promotion active.';
+        return;
+    }
+
+    const finalPromo = computeEditPromoPrice(basePrice, rawPromo, editPromoMode);
+    if (isNaN(basePrice) || basePrice <= 0) {
+        preview.style.color = 'var(--warning)';
+        preview.innerHTML = 'Saisissez d\'abord le prix normal pour voir l\'aperçu.';
+        return;
+    }
+
+    if (finalPromo === null) {
+        preview.style.color = 'var(--text-light)';
+        preview.innerHTML = 'Aucune promotion active.';
+        return;
+    }
+
+    if (finalPromo <= 0 || finalPromo >= basePrice) {
+        preview.style.color = 'var(--danger)';
+        preview.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Le prix promotionnel (${finalPromo.toFixed(2)} DA) doit être strictement compris entre 0 et ${basePrice.toFixed(2)} DA.`;
+        return;
+    }
+
+    const percent = Math.round(((basePrice - finalPromo) / basePrice) * 100);
+    preview.style.color = 'var(--success)';
+    preview.innerHTML = `Aperçu client : <span style="text-decoration:line-through; color:var(--text-light); margin:0 6px;">${basePrice.toFixed(2)} DA</span> <strong style="color:#fff;">${finalPromo.toFixed(2)} DA</strong> <span style="background:rgba(16,185,129,0.2); padding:2px 6px; border-radius:4px; margin-left:4px;">-${percent}%</span>`;
+}
+
+// ==========================================
 // 🔄 EDIT MODAL & SUBMISSION
 // ==========================================
 
@@ -302,6 +383,12 @@ function openEditProductModal(id) {
     document.getElementById('editProductDescription').value = p.description || '';
     document.getElementById('editProductQuantity').value = p.quantity !== undefined ? p.quantity : 10;
     document.getElementById('editProductPrice').value = p.price || 0;
+    const promoInput = document.getElementById('editProductPromoInput');
+    if (promoInput) {
+        const hasPromo = p.promoPrice && parseFloat(p.promoPrice) > 0 && parseFloat(p.promoPrice) < parseFloat(p.price);
+        promoInput.value = hasPromo ? parseFloat(p.promoPrice) : '';
+    }
+    updateEditPromoPreview();
 
     // Set image preview if exists
     if (p.image && !p.image.startsWith('blob:')) {
@@ -354,6 +441,8 @@ function resetEditForm() {
     const finalImageInput = document.getElementById('editProductImageFinal');
     if (finalImageInput) finalImageInput.value = '';
     editImageMode = 'url';
+    setEditPromoMode('price');
+    updateEditPromoPreview();
     
     // Reset flavor previews
     document.querySelectorAll('.flavor-preview').forEach(p => {
@@ -383,6 +472,8 @@ document.getElementById('editProductForm')?.addEventListener('submit', async (e)
         const description = document.getElementById('editProductDescription').value.trim();
         const quantity = parseInt(document.getElementById('editProductQuantity').value) || 0;
         const price = parseFloat(document.getElementById('editProductPrice').value);
+        const rawPromo = document.getElementById('editProductPromoInput')?.value.trim() || '';
+        const promoPrice = computeEditPromoPrice(price, rawPromo, editPromoMode);
 
         // Handle main image
         let imageUrl = '';
@@ -399,6 +490,10 @@ document.getElementById('editProductForm')?.addEventListener('submit', async (e)
 
         if (!id || !name || !imageUrl || !category || isNaN(price) || price <= 0) {
             throw new Error('Veuillez remplir tous les champs obligatoires');
+        }
+
+        if (rawPromo !== '' && (promoPrice === null || isNaN(promoPrice) || promoPrice <= 0 || promoPrice >= price)) {
+            throw new Error('Le prix en promotion doit être supérieur à 0 et inférieur au prix normal.');
         }
 
         // Gather flavors with upload support
@@ -434,7 +529,7 @@ document.getElementById('editProductForm')?.addEventListener('submit', async (e)
         }
 
         await updateDoc(doc(db, "produits", id), {
-            name, image: imageUrl, category, brand, description, price, quantity, flavors
+            name, image: imageUrl, category, brand, description, price, promoPrice: promoPrice || null, quantity, flavors
         });
         
         showNotification('✅ Produit mis à jour!', 'success');
@@ -458,6 +553,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('searchInput')?.addEventListener('input', filterProducts);
     document.getElementById('filterCategory')?.addEventListener('change', filterProducts);
     document.getElementById('filterBrand')?.addEventListener('change', filterProducts);
+    document.getElementById('editProductPrice')?.addEventListener('input', updateEditPromoPreview);
+    document.getElementById('editProductPromoInput')?.addEventListener('input', updateEditPromoPreview);
     setupEditImageUploadUI();
 });
 
@@ -469,3 +566,4 @@ window.openEditProductModal = openEditProductModal;
 window.closeEditProductModal = closeEditProductModal;
 window.addEditFlavorField = addEditFlavorField;
 window.resetEditForm = resetEditForm;
+window.setEditPromoMode = setEditPromoMode;

@@ -438,6 +438,78 @@ function initFlavorFieldEvents(field) {
 }
 
 // ==========================================
+// 🏷️ PROMO PRICE HELPERS
+// ==========================================
+
+let addPromoMode = 'price'; // 'price' | 'discount'
+
+function computeAddPromoPrice(basePrice, rawVal, mode) {
+  if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
+  const val = parseFloat(rawVal);
+  if (isNaN(val) || val <= 0) return null;
+  if (isNaN(basePrice) || basePrice <= 0) return NaN;
+  return mode === 'discount' ? (basePrice - val) : val;
+}
+
+function setPromoInputMode(formType, mode) {
+  if (formType !== 'add') return;
+  addPromoMode = mode;
+  const btnPrice = document.getElementById('addPromoModePrice');
+  const btnDiscount = document.getElementById('addPromoModeDiscount');
+  const input = document.getElementById('productPromoInput');
+
+  if (btnPrice && btnDiscount) {
+    btnPrice.className = mode === 'price' ? 'btn btn-primary' : 'btn btn-outline';
+    btnDiscount.className = mode === 'discount' ? 'btn btn-primary' : 'btn btn-outline';
+  }
+  if (input) {
+    input.placeholder = mode === 'price'
+      ? 'Ex: 7500 (laisser vide = pas de promo)'
+      : 'Ex: 1000 (montant déduit du prix normal)';
+  }
+  updateAddPromoPreview();
+}
+
+function updateAddPromoPreview() {
+  const preview = document.getElementById('addPromoPreview');
+  const priceInput = document.getElementById('productPrice');
+  const promoInput = document.getElementById('productPromoInput');
+  if (!preview || !priceInput || !promoInput) return;
+
+  const rawPromo = promoInput.value.trim();
+  const basePrice = parseFloat(priceInput.value);
+
+  if (!rawPromo) {
+    preview.style.color = 'var(--text-light)';
+    preview.innerHTML = 'Aucune promotion active.';
+    return;
+  }
+
+  const finalPromo = computeAddPromoPrice(basePrice, rawPromo, addPromoMode);
+  if (isNaN(basePrice) || basePrice <= 0) {
+    preview.style.color = 'var(--warning)';
+    preview.innerHTML = 'Saisissez d\'abord le prix normal pour voir l\'aperçu.';
+    return;
+  }
+
+  if (finalPromo === null) {
+    preview.style.color = 'var(--text-light)';
+    preview.innerHTML = 'Aucune promotion active.';
+    return;
+  }
+
+  if (finalPromo <= 0 || finalPromo >= basePrice) {
+    preview.style.color = 'var(--danger)';
+    preview.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Le prix promotionnel (${finalPromo.toFixed(2)} DA) doit être strictement compris entre 0 et ${basePrice.toFixed(2)} DA.`;
+    return;
+  }
+
+  const percent = Math.round(((basePrice - finalPromo) / basePrice) * 100);
+  preview.style.color = 'var(--success)';
+  preview.innerHTML = `Aperçu client : <span style="text-decoration:line-through; color:var(--text-light); margin:0 6px;">${basePrice.toFixed(2)} DA</span> <strong style="color:#fff;">${finalPromo.toFixed(2)} DA</strong> <span style="background:rgba(16,185,129,0.2); padding:2px 6px; border-radius:4px; margin-left:4px;">-${percent}%</span>`;
+}
+
+// ==========================================
 // 🔄 FORM SUBMISSION & RESET
 // ==========================================
 
@@ -462,6 +534,8 @@ function resetProductForm() {
   const finalImageInput = document.getElementById('productImageFinal');
   if (finalImageInput) finalImageInput.value = '';
   imageMode = 'url';
+  setPromoInputMode('add', 'price');
+  updateAddPromoPreview();
 }
 
 document.getElementById('addProductForm')?.addEventListener('submit', async (e) => {
@@ -479,6 +553,8 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
     const description = document.getElementById('productDescription')?.value.trim();
     const quantity = parseInt(document.getElementById('productQuantity')?.value) || 0;
     const price = parseFloat(document.getElementById('productPrice')?.value);
+    const rawPromo = document.getElementById('productPromoInput')?.value.trim() || '';
+    const promoPrice = computeAddPromoPrice(price, rawPromo, addPromoMode);
     
     let imageUrl = '';
     if (imageMode === 'upload') {
@@ -494,6 +570,10 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
     
     if (!name || !imageUrl || !category || !brand || isNaN(price) || price <= 0) {
       throw new Error('Veuillez remplir tous les champs obligatoires');
+    }
+
+    if (rawPromo !== '' && (promoPrice === null || isNaN(promoPrice) || promoPrice <= 0 || promoPrice >= price)) {
+      throw new Error('Le prix en promotion doit être supérieur à 0 et inférieur au prix normal.');
     }
     
     // Process flavors
@@ -529,7 +609,18 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
     }
     
     const { addProduct } = await import('./db-service.js');
-    await addProduct({ name, image: imageUrl, category, brand, description: description || '', price, quantity, flavors, dateAdded: new Date().toISOString() });
+    await addProduct({
+      name,
+      image: imageUrl,
+      category,
+      brand,
+      description: description || '',
+      price,
+      promoPrice: promoPrice || null,
+      quantity,
+      flavors,
+      dateAdded: new Date().toISOString()
+    });
     
     showNotification('✅ Produit ajouté avec succès!', 'success');
     closeAddProductModal();
@@ -735,6 +826,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('searchInput')?.addEventListener('input', filterCommandes);
   document.getElementById('filterType')?.addEventListener('change', filterCommandes);
   document.getElementById('filterWilaya')?.addEventListener('change', filterCommandes);
+  document.getElementById('productPrice')?.addEventListener('input', updateAddPromoPreview);
+  document.getElementById('productPromoInput')?.addEventListener('input', updateAddPromoPreview);
   setupImageUploadUI();
   initPushNotifications();
 });
@@ -753,4 +846,5 @@ window.toggleDriverSection = toggleDriverSection;
 window.addFlavorField = addFlavorField;
 window.resetProductForm = resetProductForm;
 window.registerFCMToken = registerFCMToken;
+window.setPromoInputMode = setPromoInputMode;
 

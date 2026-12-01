@@ -478,6 +478,16 @@
                     const pCategory = product.category || 'Catégorie';
                     const pBrand = product.brand || '';
                     const pPrice = parseFloat(product.price) || 0;
+                    const pPromoPrice = parseFloat(product.promoPrice) || 0;
+                    const hasPromo = pPromoPrice > 0 && pPromoPrice < pPrice;
+                    const discountPercent = hasPromo ? Math.round(((pPrice - pPromoPrice) / pPrice) * 100) : 0;
+                    const priceBlockHTML = hasPromo
+                        ? `<div class="price" style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;">
+                             <span style="text-decoration:line-through; color:#888; font-size:1.25rem; font-weight:600;">${pPrice.toFixed(2)} DA</span>
+                             <span style="color:var(--gb-gold);">${pPromoPrice.toFixed(2)} DA</span>
+                             <span style="background:linear-gradient(135deg,#DC143C,#8B0000); color:#fff; font-size:0.85rem; padding:4px 10px; border-radius:20px; font-weight:800;">PROMO -${discountPercent}%</span>
+                           </div>`
+                        : `<div class="price">${pPrice.toFixed(2)} DA</div>`;
                     const pDesc = (product.description || '').replace(/\n/g, '<br>');
                     const pQty = parseInt(product.quantity) || 0;
 
@@ -510,7 +520,7 @@
                                 ${pBrand ? `<span style="background:#111; color:#fff; padding:4px 12px; border-radius:4px; font-size:0.8rem; font-weight:700; text-transform:uppercase; letter-spacing:1px;">${pBrand}</span>` : ''}
                             </div>
                             <h1>${pName}</h1>
-                            <div class="price">${pPrice.toFixed(2)} DA</div>
+                            ${priceBlockHTML}
                             ${stockHTML}
                             <div class="description">${pDesc}</div>
 

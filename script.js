@@ -72,6 +72,7 @@ async function loadProductsFromFirebase() {
         id: docSnap.id,
         name: data.name || 'Produit sans nom',
         price: parseFloat(data.price) || 0,
+        promoPrice: parseFloat(data.promoPrice) || 0,
         category: data.category || 'Autre',
         brand: data.brand || '',
         description: data.description || '',
@@ -381,6 +382,22 @@ function loadProducts() {
       ? `<span class="product-brand-badge">${product.brand}</span>`
       : '';
 
+    const hasPromo = product.promoPrice > 0 && product.promoPrice < product.price;
+    const discountPercent = hasPromo ? Math.round(((product.price - product.promoPrice) / product.price) * 100) : 0;
+    const priceHTML = hasPromo
+      ? `<div class="product-price-group">
+           <span class="product-old-price">${product.price.toFixed(2)} DA</span>
+           <span class="product-new-price">${product.promoPrice.toFixed(2)} DA</span>
+         </div>`
+      : `<span class="product-price">${product.price.toFixed(2)} DA</span>`;
+
+    if (hasPromo) {
+      const promoBadge = document.createElement('span');
+      promoBadge.className = 'promo-badge';
+      promoBadge.textContent = discountPercent > 0 ? `PROMO -${discountPercent}%` : 'PROMO';
+      card.appendChild(promoBadge);
+    }
+
     info.innerHTML = `
       <h3 class="product-name" style="font-size:1.1rem; font-family:'Montserrat', sans-serif; font-weight:700; margin-bottom:8px; text-transform:uppercase;">${product.name}</h3>
       <div class="product-meta-tags">
@@ -390,7 +407,7 @@ function loadProducts() {
       <p class="product-description" style="font-size:0.875rem; color:var(--gb-light-grey); margin-bottom:16px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${shortDesc}</p>
       ${quantityHTML}
       <div class="product-footer">
-        <span class="product-price">${product.price.toFixed(2)} DA</span>
+        ${priceHTML}
         <button class="add-to-cart-btn" data-product-id="${product.id}" 
           ${quantity <= 0 ? 'disabled' : ''}>
           ${quantity > 0 ? `<i class="fa-solid fa-cart-plus"></i> Ajouter` : 'Indisponible'}
@@ -456,6 +473,8 @@ function addToCart(productId, flavorName = null) {
   }
 
   const cartItemId = flavorName ? `${productId}_${flavorName}` : productId;
+  const hasPromo = product.promoPrice > 0 && product.promoPrice < product.price;
+  const effectivePrice = hasPromo ? product.promoPrice : product.price;
 
   const existingItem = cart.find(item => item.cartItemId === cartItemId);
   if (existingItem) {
@@ -464,8 +483,16 @@ function addToCart(productId, flavorName = null) {
       return;
     }
     existingItem.quantity += 1;
+    existingItem.price = effectivePrice;
   } else {
-    cart.push({ ...product, quantity: 1, flavor: flavorName, cartItemId: cartItemId });
+    cart.push({
+      ...product,
+      price: effectivePrice,
+      originalPrice: hasPromo ? product.price : null,
+      quantity: 1,
+      flavor: flavorName,
+      cartItemId: cartItemId
+    });
   }
 
   saveCartToStorage();

@@ -112,13 +112,23 @@ function loadProducts(filteredProducts = null) {
       ? `<span class="product-quantity">${quantity} en stock</span>`
       : `<span class="product-quantity out-of-stock">Rupture de stock</span>`;
 
+    const hasPromo = product.promoPrice && parseFloat(product.promoPrice) > 0 && parseFloat(product.promoPrice) < parseFloat(product.price);
+    const basePrice = parseFloat(product.price) || 0;
+    const promoPrice = parseFloat(product.promoPrice) || 0;
+    const priceHTML = hasPromo
+      ? `<div class="product-price-group">
+           <span class="product-old-price" style="text-decoration:line-through; color:#888; font-size:0.85rem; display:block;">${basePrice.toFixed(2)} DA</span>
+           <span class="product-price" style="color:var(--gb-gold);">${promoPrice.toFixed(2)} DA</span>
+         </div>`
+      : `<span class="product-price">${basePrice.toFixed(2)} DA</span>`;
+
     info.innerHTML = `
       <h3 class="product-name">${product.name || 'Produit sans nom'}</h3>
       <p class="product-category">${product.category || 'Catégorie inconnue'}</p>
       <p class="product-description">${shortDescription}</p>
       ${quantityHTML}
       <div class="product-footer">
-        <span class="product-price">${(product.price || 0).toFixed(2)} DA</span>
+        ${priceHTML}
         <button class="add-to-cart-btn" data-product-id="${product.id}" 
                 ${quantity <= 0 ? 'disabled' : ''}>
           ${quantity > 0 ? 'Ajouter' : 'Indisponible'}
@@ -217,6 +227,9 @@ function addToCart(productId) {
     return;
   }
 
+  const hasPromo = product.promoPrice && parseFloat(product.promoPrice) > 0 && parseFloat(product.promoPrice) < parseFloat(product.price);
+  const effectivePrice = hasPromo ? parseFloat(product.promoPrice) : (parseFloat(product.price) || 0);
+
   const existingItem = cart.find(item => item.id === productId);
   if (existingItem) {
     if (existingItem.quantity >= quantity) {
@@ -224,8 +237,9 @@ function addToCart(productId) {
       return;
     }
     existingItem.quantity += 1;
+    existingItem.price = effectivePrice;
   } else {
-    cart.push({ ...product, quantity: 1 });
+    cart.push({ ...product, price: effectivePrice, originalPrice: hasPromo ? parseFloat(product.price) : null, quantity: 1 });
   }
 
   saveCartToStorage();
