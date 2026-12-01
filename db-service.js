@@ -5,7 +5,7 @@
  */
 
 import {
-    collection, addDoc, getDocs, doc, updateDoc, deleteDoc,
+    collection, addDoc, getDocs, getDoc, doc, updateDoc, deleteDoc,
     query, orderBy, where, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from "./firebase-config.js";
@@ -102,7 +102,9 @@ export async function getProducts() {
     try {
         const q = query(collection(db, "produits"), orderBy("dateAdded", "desc"));
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        return snapshot.docs
+            .filter(d => d.id !== CATEGORIES_DOC_ID && !d.data().isSystemConfig)
+            .map(d => ({ id: d.id, ...d.data() }));
     } catch (error) {
         console.error("❌ Error fetching products:", error);
         throw error;
@@ -149,7 +151,7 @@ export async function deleteProduct(id) {
 export async function getProductById(id) {
     try {
         const docRef = doc(db, "produits", id);
-        const snapshot = await getDocs(docRef);
+        const snapshot = await getDoc(docRef);
         if (snapshot.exists()) {
             return { id: snapshot.id, ...snapshot.data() };
         }
@@ -164,58 +166,73 @@ export async function getProductById(id) {
 // 📁 CATEGORIES SERVICE
 // ============================================
 
+export const CATEGORIES_DOC_ID = "__categories_config__";
+
 export const DEFAULT_CATEGORIES = [
-    { name: "Protéines whey", image: "https://goldenbody.dz/web/image/product.public.category/54/image_1920", description: "Protéines de qualité supérieure" },
-    { name: "Masse / Gainer", image: "https://goldenbody.dz/web/image/product.public.category/42/image_1920", description: "Prenez du muscle rapidement" },
-    { name: "Acide aminé", image: "https://goldenbody.dz/web/image/product.public.category/38/image_1920", description: "Récupération et acides aminés essentiels" },
-    { name: "Force / Energie", image: "https://goldenbody.dz/web/image/product.public.category/54/image_1920", description: "Boostez vos performances et votre énergie" },
-    { name: "Brûleur de graisse", image: "https://www.nutrition87.com/images/pages/bruleur-2.jpg", description: "Atteignez vos objectifs minceur et définition" },
-    { name: "Autre", image: "", description: "Autres produits et accessoires" }
+    { id: "cat_default_0", name: "Protéines whey", image: "https://goldenbody.dz/web/image/product.public.category/54/image_1920", description: "Protéines de qualité supérieure" },
+    { id: "cat_default_1", name: "Masse / Gainer", image: "https://goldenbody.dz/web/image/product.public.category/42/image_1920", description: "Prenez du muscle rapidement" },
+    { id: "cat_default_2", name: "Acide aminé", image: "https://goldenbody.dz/web/image/product.public.category/38/image_1920", description: "Récupération et acides aminés essentiels" },
+    { id: "cat_default_3", name: "Force / Energie", image: "https://goldenbody.dz/web/image/product.public.category/54/image_1920", description: "Boostez vos performances et votre énergie" },
+    { id: "cat_default_4", name: "Brûleur de graisse", image: "https://www.nutrition87.com/images/pages/bruleur-2.jpg", description: "Atteignez vos objectifs minceur et définition" },
+    { id: "cat_default_5", name: "Autre", image: "", description: "Autres produits et accessoires" }
 ];
 
+function sortCategories(list) {
+    return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+async function saveCategoriesList(items) {
+    const configRef = doc(db, "produits", CATEGORIES_DOC_ID);
+    await setDoc(configRef, {
+        isSystemConfig: true,
+        items: items,
+        updatedAt: serverTimestamp()
+    });
+}
+
 /**
- * Get all categories from Firestore (seeds defaults if collection is empty)
+ * Get all categories from Firestore (stored in produits/__categories_config__)
  * @returns {Promise<Array>} - Array of categories
  */
 export async function getCategories() {
     try {
-        let snapshot;
-        try {
-            const q = query(collection(db, "categories"), orderBy("name", "asc"));
-            snapshot = await getDocs(q);
-        } catch (e) {
-            snapshot = await getDocs(collection(db, "categories"));
-        }
+        const configRef = doc(db, "produits", CATEGORIES_DOC_ID);
+        const snap = await getDoc(configRef);
 
-        if (snapshot.empty) {
+        if (!snap.exists() || !Array.isArray(snap.data().items)) {
             console.log("ℹ️ Initialisation des catégories par défaut dans Firestore...");
-            const seeded = [];
-            for (const cat of DEFAULT_CATEGORIES) {
-                try {
-                    const docRef = await addDoc(collection(db, "categories"), {
-                        ...cat,
-                        createdAt: serverTimestamp()
-                    });
-                    seeded.push({ id: docRef.id, ...cat });
-                } catch (addErr) {
-                    console.warn("Erreur ajout catégorie par défaut:", addErr);
-                }
+            const seeded = DEFAULT_CATEGORIES.map((c, idx) => ({
+                id: c.id || `cat_default_${idx}`,
+                name: c.name,
+                image: c.image || "",
+                description: c.description || ""
+            }));
+            try {
+                await saveCategoriesList(seeded);
+            } catch (seedErr) {
+                console.warn("⚠️ Impossible d'enregistrer les catégories par défaut:", seedErr);
             }
-            return seeded.length > 0 ? seeded : DEFAULT_CATEGORIES.map((c, i) => ({ id: `default-${i}`, ...c }));
+            return sortCategories(seeded);
         }
 
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-            .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        const items = snap.data().items.map((c, idx) => ({
+            id: c.id || `cat_${idx}`,
+            name: c.name || "",
+            image: c.image || "",
+            description: c.description || ""
+        }));
+
+        return sortCategories(items);
     } catch (error) {
         console.error("❌ Erreur getCategories:", error);
-        return DEFAULT_CATEGORIES.map((c, i) => ({ id: `default-${i}`, ...c }));
+        return sortCategories(DEFAULT_CATEGORIES);
     }
 }
 
 /**
  * Add a new category
  * @param {Object} category - { name, image, description }
- * @returns {Promise<string>} - Document ID
+ * @returns {Promise<string>} - Category ID
  */
 export async function addCategory(category) {
     if (!category.name || !category.name.trim()) {
@@ -223,23 +240,27 @@ export async function addCategory(category) {
     }
 
     const trimmedName = category.name.trim();
-
-    // Check if category already exists
     const existingCategories = await getCategories();
-    const duplicate = existingCategories.find(c => c.name.toLowerCase() === trimmedName.toLowerCase());
+    const duplicate = existingCategories.find(c => (c.name || '').toLowerCase() === trimmedName.toLowerCase());
     if (duplicate) {
         throw new Error(`La catégorie "${trimmedName}" existe déjà.`);
     }
 
     try {
-        const docRef = await addDoc(collection(db, "categories"), {
+        const newId = `cat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const newCategory = {
+            id: newId,
             name: trimmedName,
             image: category.image ? category.image.trim() : "",
             description: category.description ? category.description.trim() : "",
-            createdAt: serverTimestamp()
-        });
-        console.log("✅ Catégorie ajoutée:", docRef.id);
-        return docRef.id;
+            createdAt: new Date().toISOString()
+        };
+
+        const updatedList = [...existingCategories, newCategory];
+        await saveCategoriesList(updatedList);
+
+        console.log("✅ Catégorie ajoutée:", newId);
+        return newId;
     } catch (error) {
         console.error("❌ Erreur addCategory:", error);
         throw error;
@@ -248,7 +269,7 @@ export async function addCategory(category) {
 
 /**
  * Update an existing category
- * @param {string} id - Category Document ID
+ * @param {string} id - Category ID
  * @param {Object} data - { name, image, description }
  * @param {string} oldName - Previous category name to update affected products
  */
@@ -260,12 +281,24 @@ export async function updateCategory(id, data, oldName = null) {
     const trimmedName = data.name.trim();
 
     try {
-        await updateDoc(doc(db, "categories", id), {
-            name: trimmedName,
-            image: data.image !== undefined ? (data.image ? data.image.trim() : "") : "",
-            description: data.description !== undefined ? (data.description ? data.description.trim() : "") : "",
-            updatedAt: serverTimestamp()
+        const existingCategories = await getCategories();
+        const duplicate = existingCategories.find(c => c.id !== id && (c.name || '').toLowerCase() === trimmedName.toLowerCase());
+        if (duplicate) {
+            throw new Error(`La catégorie "${trimmedName}" existe déjà.`);
+        }
+
+        const updatedList = existingCategories.map(c => {
+            if (c.id !== id) return c;
+            return {
+                ...c,
+                name: trimmedName,
+                image: data.image !== undefined ? (data.image ? data.image.trim() : "") : (c.image || ""),
+                description: data.description !== undefined ? (data.description ? data.description.trim() : "") : (c.description || ""),
+                updatedAt: new Date().toISOString()
+            };
         });
+
+        await saveCategoriesList(updatedList);
         console.log("✅ Catégorie mise à jour:", id);
 
         // If category name was renamed, update all products referencing old name
@@ -273,7 +306,9 @@ export async function updateCategory(id, data, oldName = null) {
             try {
                 const prodQuery = query(collection(db, "produits"), where("category", "==", oldName));
                 const prodSnap = await getDocs(prodQuery);
-                const updates = prodSnap.docs.map(d => updateDoc(doc(db, "produits", d.id), { category: trimmedName }));
+                const updates = prodSnap.docs
+                    .filter(d => d.id !== CATEGORIES_DOC_ID && !d.data().isSystemConfig)
+                    .map(d => updateDoc(doc(db, "produits", d.id), { category: trimmedName }));
                 await Promise.all(updates);
                 console.log(`✅ ${updates.length} produit(s) mis à jour vers la catégorie "${trimmedName}"`);
             } catch (prodErr) {
@@ -288,12 +323,14 @@ export async function updateCategory(id, data, oldName = null) {
 
 /**
  * Delete a category
- * @param {string} id - Category Document ID
+ * @param {string} id - Category ID
  * @param {string} categoryName - Category name to migrate affected products
  */
 export async function deleteCategory(id, categoryName = null) {
     try {
-        await deleteDoc(doc(db, "categories", id));
+        const existingCategories = await getCategories();
+        const updatedList = existingCategories.filter(c => c.id !== id);
+        await saveCategoriesList(updatedList);
         console.log("✅ Catégorie supprimée:", id);
 
         // Migrate products with this category to 'Autre'
@@ -301,7 +338,9 @@ export async function deleteCategory(id, categoryName = null) {
             try {
                 const prodQuery = query(collection(db, "produits"), where("category", "==", categoryName));
                 const prodSnap = await getDocs(prodQuery);
-                const updates = prodSnap.docs.map(d => updateDoc(doc(db, "produits", d.id), { category: "Autre" }));
+                const updates = prodSnap.docs
+                    .filter(d => d.id !== CATEGORIES_DOC_ID && !d.data().isSystemConfig)
+                    .map(d => updateDoc(doc(db, "produits", d.id), { category: "Autre" }));
                 await Promise.all(updates);
                 console.log(`✅ ${updates.length} produit(s) reclassé(s) dans 'Autre'`);
             } catch (prodErr) {
@@ -330,5 +369,6 @@ export default {
     updateCategory,
     deleteCategory,
     DEFAULT_CATEGORIES,
+    CATEGORIES_DOC_ID,
     db
 };

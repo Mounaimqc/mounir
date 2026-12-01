@@ -20,7 +20,9 @@ function loadProducts() {
     onSnapshot(q, (snapshot) => {
         allProducts = [];
         snapshot.forEach(docSnap => {
-            allProducts.push({ id: docSnap.id, ...docSnap.data() });
+            const data = docSnap.data();
+            if (docSnap.id === '__categories_config__' || data.isSystemConfig) return;
+            allProducts.push({ id: docSnap.id, ...data });
         });
 
         allProducts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));

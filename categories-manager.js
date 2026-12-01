@@ -4,7 +4,7 @@
  * Synchronizes category selects across Admin Dashboard and Products Management
  */
 
-import { collection, onSnapshot, getDocs, query, orderBy } 
+import { collection, doc, onSnapshot } 
     from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from "./firebase-config.js";
 import { 
@@ -13,7 +13,8 @@ import {
     updateCategory, 
     deleteCategory, 
     uploadImage, 
-    DEFAULT_CATEGORIES 
+    DEFAULT_CATEGORIES,
+    CATEGORIES_DOC_ID
 } from "./db-service.js";
 
 let allCategories = [];
@@ -52,13 +53,20 @@ export function initCategoriesManager() {
 
 function listenToCategories() {
     try {
-        const catCol = collection(db, "categories");
-        onSnapshot(catCol, async (snapshot) => {
-            if (snapshot.empty) {
-                // Seed default categories if empty
+        const configRef = doc(db, "produits", CATEGORIES_DOC_ID);
+        onSnapshot(configRef, async (docSnap) => {
+            if (!docSnap.exists() || !Array.isArray(docSnap.data().items)) {
+                // Seed default categories if not yet initialized
                 allCategories = await getCategories();
             } else {
-                allCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+                const items = docSnap.data().items || [];
+                allCategories = items
+                    .map((c, idx) => ({
+                        id: c.id || `cat_${idx}`,
+                        name: c.name || "",
+                        image: c.image || "",
+                        description: c.description || ""
+                    }))
                     .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             }
             updateCategoriesUI();
@@ -66,7 +74,7 @@ function listenToCategories() {
         }, (error) => {
             console.error("❌ Erreur listener categories:", error);
             // Fallback
-            allCategories = DEFAULT_CATEGORIES.map((c, i) => ({ id: `default-${i}`, ...c }));
+            allCategories = [...DEFAULT_CATEGORIES].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             updateCategoriesUI();
             syncCategorySelects();
         });
@@ -82,6 +90,7 @@ function listenToProductCounts() {
             productCategoryCounts = {};
             snapshot.forEach(docSnap => {
                 const prod = docSnap.data();
+                if (docSnap.id === CATEGORIES_DOC_ID || prod.isSystemConfig) return;
                 const cat = prod.category || 'Autre';
                 productCategoryCounts[cat] = (productCategoryCounts[cat] || 0) + 1;
             });

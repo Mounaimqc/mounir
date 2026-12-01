@@ -66,6 +66,7 @@ async function loadProductsFromFirebase() {
     products = [];
     querySnapshot.forEach(docSnap => {
       const data = docSnap.data();
+      if (docSnap.id === '__categories_config__' || data.isSystemConfig) return;
       console.log("📄 Produit trouvé:", docSnap.id, data);
       products.push({
         id: docSnap.id,

@@ -35,8 +35,10 @@ async function loadProductsFromFirebase() {
 
     products = [];
     querySnapshot.forEach(doc => {
-      console.log("📄 Produit trouvé:", doc.id, doc.data());
-      products.push({ id: doc.id, ...doc.data() });
+      const data = doc.data();
+      if (doc.id === '__categories_config__' || data.isSystemConfig) return;
+      console.log("📄 Produit trouvé:", doc.id, data);
+      products.push({ id: doc.id, ...data });
     });
 
     console.log(`✅ ${products.length} produits chargés`);
