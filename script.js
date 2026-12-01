@@ -66,13 +66,14 @@ async function loadProductsFromFirebase() {
     products = [];
     querySnapshot.forEach(docSnap => {
       const data = docSnap.data();
-      if (docSnap.id === '__categories_config__' || data.isSystemConfig) return;
+      if (docSnap.id === '__categories_config__' || docSnap.id === '__brands_config__' || data.isSystemConfig) return;
       console.log("📄 Produit trouvé:", docSnap.id, data);
       products.push({
         id: docSnap.id,
         name: data.name || 'Produit sans nom',
         price: parseFloat(data.price) || 0,
         category: data.category || 'Autre',
+        brand: data.brand || '',
         description: data.description || '',
         image: data.image || '',
         quantity: parseInt(data.quantity) || 0,
@@ -97,6 +98,9 @@ async function loadProductsFromFirebase() {
       
       // ✅ Charger dynamiquement les cartes de catégories si configurées
       await loadDynamicCategoriesSlider();
+
+      // ✅ Charger dynamiquement les filtres de marques
+      await loadDynamicBrandsFilter();
 
       // ✅ Mettre à jour les compteurs de catégories
       updateCategoryCounts();
@@ -171,6 +175,78 @@ async function loadDynamicCategoriesSlider() {
   }
 }
 
+// ========== CHARGEMENT DYNAMIQUE DU FILTRE MARQUES ==========
+async function loadDynamicBrandsFilter() {
+  const bar = document.getElementById('brandFilterBar');
+  const pillsContainer = document.getElementById('brandFilterPills');
+  if (!bar || !pillsContainer) return;
+
+  try {
+    const { getBrands } = await import('./db-service.js');
+    const configuredBrands = await getBrands();
+
+    const brandCounts = {};
+    products.forEach(p => {
+      if (p.brand && p.brand.trim()) {
+        const bName = p.brand.trim();
+        brandCounts[bName] = (brandCounts[bName] || 0) + 1;
+      }
+    });
+
+    const brandMap = new Map();
+    configuredBrands.forEach(b => {
+      if (b.name) brandMap.set(b.name, b);
+    });
+    Object.keys(brandCounts).forEach(bName => {
+      if (!brandMap.has(bName)) {
+        brandMap.set(bName, { name: bName, image: '' });
+      }
+    });
+
+    const hasAnyAssignedBrand = Object.keys(brandCounts).length > 0;
+    const brandsToDisplay = Array.from(brandMap.values())
+      .filter(b => !hasAnyAssignedBrand || (brandCounts[b.name] || 0) > 0)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+    if (brandsToDisplay.length === 0) {
+      bar.style.display = 'none';
+      return;
+    }
+
+    let html = `
+      <button type="button" class="brand-pill active" data-brand="all">
+        <i class="fa-solid fa-layer-group"></i> Toutes les marques
+        <span class="brand-pill-count">${products.length}</span>
+      </button>
+    `;
+
+    brandsToDisplay.forEach(b => {
+      const count = brandCounts[b.name] || 0;
+      const logoHtml = b.image ? `<img src="${b.image}" alt="${b.name}" onerror="this.style.display='none'">` : '';
+      html += `
+        <button type="button" class="brand-pill" data-brand="${b.name}">
+          ${logoHtml}
+          <span>${b.name}</span>
+          <span class="brand-pill-count">${count}</span>
+        </button>
+      `;
+    });
+
+    pillsContainer.innerHTML = html;
+    bar.style.display = 'block';
+
+    pillsContainer.querySelectorAll('.brand-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        pillsContainer.querySelectorAll('.brand-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        filterProducts();
+      });
+    });
+  } catch (err) {
+    console.warn("⚠️ Impossible de charger les marques:", err);
+  }
+}
+
 // ========== CATEGORIES SLIDER FUNCTIONALITY ==========
 function initCategoriesSlider() {
   const slider = document.getElementById('categoriesSlider');
@@ -215,18 +291,7 @@ function initCategoriesSlider() {
 
 // Filter products by category (called from slider)
 function filterProductsByCategory(category) {
-  allFilteredProducts = products.filter(product => {
-    const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
-    const matchesSearch = product.name?.toLowerCase().includes(searchTerm) ||
-      (product.description && product.description.toLowerCase().includes(searchTerm));
-    
-    const matchesCategory = category === 'all' || product.category === category;
-    
-    return matchesSearch && matchesCategory;
-  });
-  
-  displayedCount = itemsPerPage;
-  loadProducts();
+  filterProducts();
 }
 
 // Update category counts
@@ -312,9 +377,16 @@ function loadProducts() {
       ? `<span class="product-quantity">${quantity} en stock</span>`
       : `<span class="product-quantity out-of-stock">Rupture de stock</span>`;
 
+    const brandBadgeHTML = product.brand
+      ? `<span class="product-brand-badge">${product.brand}</span>`
+      : '';
+
     info.innerHTML = `
       <h3 class="product-name" style="font-size:1.1rem; font-family:'Montserrat', sans-serif; font-weight:700; margin-bottom:8px; text-transform:uppercase;">${product.name}</h3>
-      <p class="product-category" style="font-size:0.75rem; color:var(--gb-gold); text-transform:uppercase; font-weight:700; margin-bottom:8px; letter-spacing:1px;">${product.category}</p>
+      <div class="product-meta-tags">
+        ${brandBadgeHTML}
+        <p class="product-category" style="font-size:0.75rem; color:var(--gb-gold); text-transform:uppercase; font-weight:700; margin-bottom:0; letter-spacing:1px;">${product.category}</p>
+      </div>
       <p class="product-description" style="font-size:0.875rem; color:var(--gb-light-grey); margin-bottom:16px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${shortDesc}</p>
       ${quantityHTML}
       <div class="product-footer">
@@ -556,14 +628,18 @@ function filterProducts() {
   const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
   const activeCard = document.querySelector('.category-card.active');
   const selectedCategory = activeCard ? activeCard.getAttribute('data-category') : 'all';
+  const activeBrandPill = document.querySelector('.brand-pill.active');
+  const selectedBrand = activeBrandPill ? activeBrandPill.getAttribute('data-brand') : 'all';
 
   allFilteredProducts = products.filter(product => {
     const matchesSearch = product.name?.toLowerCase().includes(searchTerm) ||
-      (product.description && product.description.toLowerCase().includes(searchTerm));
+      (product.description && product.description.toLowerCase().includes(searchTerm)) ||
+      (product.brand && product.brand.toLowerCase().includes(searchTerm));
 
     const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
+    const matchesBrand = selectedBrand === 'all' || product.brand === selectedBrand;
 
-    return matchesSearch && matchesCategory;
+    return matchesSearch && matchesCategory && matchesBrand;
   });
 
   displayedCount = itemsPerPage;

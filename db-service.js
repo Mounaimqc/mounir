@@ -103,7 +103,7 @@ export async function getProducts() {
         const q = query(collection(db, "produits"), orderBy("dateAdded", "desc"));
         const snapshot = await getDocs(q);
         return snapshot.docs
-            .filter(d => d.id !== CATEGORIES_DOC_ID && !d.data().isSystemConfig)
+            .filter(d => d.id !== CATEGORIES_DOC_ID && d.id !== BRANDS_DOC_ID && !d.data().isSystemConfig)
             .map(d => ({ id: d.id, ...d.data() }));
     } catch (error) {
         console.error("❌ Error fetching products:", error);
@@ -339,7 +339,7 @@ export async function deleteCategory(id, categoryName = null) {
                 const prodQuery = query(collection(db, "produits"), where("category", "==", categoryName));
                 const prodSnap = await getDocs(prodQuery);
                 const updates = prodSnap.docs
-                    .filter(d => d.id !== CATEGORIES_DOC_ID && !d.data().isSystemConfig)
+                    .filter(d => d.id !== CATEGORIES_DOC_ID && d.id !== BRANDS_DOC_ID && !d.data().isSystemConfig)
                     .map(d => updateDoc(doc(db, "produits", d.id), { category: "Autre" }));
                 await Promise.all(updates);
                 console.log(`✅ ${updates.length} produit(s) reclassé(s) dans 'Autre'`);
@@ -349,6 +349,197 @@ export async function deleteCategory(id, categoryName = null) {
         }
     } catch (error) {
         console.error("❌ Erreur deleteCategory:", error);
+        throw error;
+    }
+}
+
+// ============================================
+// 🏷️ BRANDS (MARQUES) SERVICE
+// ============================================
+
+export const BRANDS_DOC_ID = "__brands_config__";
+
+export const DEFAULT_BRANDS = [
+    { id: "brand_default_0", name: "Optimum Nutrition", image: "", description: "Leader mondial de la nutrition sportive" },
+    { id: "brand_default_1", name: "MuscleTech", image: "", description: "Suppléments haute performance" },
+    { id: "brand_default_2", name: "Dymatize", image: "", description: "Protéines et acides aminés avancés" },
+    { id: "brand_default_3", name: "BSN", image: "", description: "Nutrition et performance athlétique" },
+    { id: "brand_default_4", name: "Applied Nutrition", image: "", description: "Qualité certifiée et formules innovantes" },
+    { id: "brand_default_5", name: "Scitec Nutrition", image: "", description: "Nutrition sportive européenne" },
+    { id: "brand_default_6", name: "Nutrex", image: "", description: "Brûleurs et boosters puissants" },
+    { id: "brand_default_7", name: "Autre", image: "", description: "Autres marques" }
+];
+
+function sortBrands(list) {
+    return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+async function saveBrandsList(items) {
+    const configRef = doc(db, "produits", BRANDS_DOC_ID);
+    await setDoc(configRef, {
+        isSystemConfig: true,
+        items: items,
+        updatedAt: serverTimestamp()
+    });
+}
+
+/**
+ * Get all brands from Firestore (stored in produits/__brands_config__)
+ * @returns {Promise<Array>} - Array of brands
+ */
+export async function getBrands() {
+    try {
+        const configRef = doc(db, "produits", BRANDS_DOC_ID);
+        const snap = await getDoc(configRef);
+
+        if (!snap.exists() || !Array.isArray(snap.data().items)) {
+            console.log("ℹ️ Initialisation des marques par défaut dans Firestore...");
+            const seeded = DEFAULT_BRANDS.map((b, idx) => ({
+                id: b.id || `brand_default_${idx}`,
+                name: b.name,
+                image: b.image || "",
+                description: b.description || ""
+            }));
+            try {
+                await saveBrandsList(seeded);
+            } catch (seedErr) {
+                console.warn("⚠️ Impossible d'enregistrer les marques par défaut:", seedErr);
+            }
+            return sortBrands(seeded);
+        }
+
+        const items = snap.data().items.map((b, idx) => ({
+            id: b.id || `brand_${idx}`,
+            name: b.name || "",
+            image: b.image || "",
+            description: b.description || ""
+        }));
+
+        return sortBrands(items);
+    } catch (error) {
+        console.error("❌ Erreur getBrands:", error);
+        return sortBrands(DEFAULT_BRANDS);
+    }
+}
+
+/**
+ * Add a new brand
+ * @param {Object} brand - { name, image, description }
+ * @returns {Promise<string>} - Brand ID
+ */
+export async function addBrand(brand) {
+    if (!brand.name || !brand.name.trim()) {
+        throw new Error("Le nom de la marque est requis");
+    }
+
+    const trimmedName = brand.name.trim();
+    const existingBrands = await getBrands();
+    const duplicate = existingBrands.find(b => (b.name || '').toLowerCase() === trimmedName.toLowerCase());
+    if (duplicate) {
+        throw new Error(`La marque "${trimmedName}" existe déjà.`);
+    }
+
+    try {
+        const newId = `brand_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const newBrand = {
+            id: newId,
+            name: trimmedName,
+            image: brand.image ? brand.image.trim() : "",
+            description: brand.description ? brand.description.trim() : "",
+            createdAt: new Date().toISOString()
+        };
+
+        const updatedList = [...existingBrands, newBrand];
+        await saveBrandsList(updatedList);
+
+        console.log("✅ Marque ajoutée:", newId);
+        return newId;
+    } catch (error) {
+        console.error("❌ Erreur addBrand:", error);
+        throw error;
+    }
+}
+
+/**
+ * Update an existing brand
+ * @param {string} id - Brand ID
+ * @param {Object} data - { name, image, description }
+ * @param {string} oldName - Previous brand name to update affected products
+ */
+export async function updateBrand(id, data, oldName = null) {
+    if (!data.name || !data.name.trim()) {
+        throw new Error("Le nom de la marque est requis");
+    }
+
+    const trimmedName = data.name.trim();
+
+    try {
+        const existingBrands = await getBrands();
+        const duplicate = existingBrands.find(b => b.id !== id && (b.name || '').toLowerCase() === trimmedName.toLowerCase());
+        if (duplicate) {
+            throw new Error(`La marque "${trimmedName}" existe déjà.`);
+        }
+
+        const updatedList = existingBrands.map(b => {
+            if (b.id !== id) return b;
+            return {
+                ...b,
+                name: trimmedName,
+                image: data.image !== undefined ? (data.image ? data.image.trim() : "") : (b.image || ""),
+                description: data.description !== undefined ? (data.description ? data.description.trim() : "") : (b.description || ""),
+                updatedAt: new Date().toISOString()
+            };
+        });
+
+        await saveBrandsList(updatedList);
+        console.log("✅ Marque mise à jour:", id);
+
+        if (oldName && oldName !== trimmedName) {
+            try {
+                const prodQuery = query(collection(db, "produits"), where("brand", "==", oldName));
+                const prodSnap = await getDocs(prodQuery);
+                const updates = prodSnap.docs
+                    .filter(d => d.id !== CATEGORIES_DOC_ID && d.id !== BRANDS_DOC_ID && !d.data().isSystemConfig)
+                    .map(d => updateDoc(doc(db, "produits", d.id), { brand: trimmedName }));
+                await Promise.all(updates);
+                console.log(`✅ ${updates.length} produit(s) mis à jour vers la marque "${trimmedName}"`);
+            } catch (prodErr) {
+                console.warn("⚠️ Impossible de mettre à jour les produits liés:", prodErr);
+            }
+        }
+    } catch (error) {
+        console.error("❌ Erreur updateBrand:", error);
+        throw error;
+    }
+}
+
+/**
+ * Delete a brand
+ * @param {string} id - Brand ID
+ * @param {string} brandName - Brand name to migrate affected products
+ */
+export async function deleteBrand(id, brandName = null) {
+    try {
+        const existingBrands = await getBrands();
+        const updatedList = existingBrands.filter(b => b.id !== id);
+        await saveBrandsList(updatedList);
+        console.log("✅ Marque supprimée:", id);
+
+        if (brandName) {
+            try {
+                const prodQuery = query(collection(db, "produits"), where("brand", "==", brandName));
+                const prodSnap = await getDocs(prodQuery);
+                const updates = prodSnap.docs
+                    .filter(d => d.id !== CATEGORIES_DOC_ID && d.id !== BRANDS_DOC_ID && !d.data().isSystemConfig)
+                    .map(d => updateDoc(doc(db, "produits", d.id), { brand: "Autre" }));
+                await Promise.all(updates);
+                console.log(`✅ ${updates.length} produit(s) reclassé(s) dans 'Autre'`);
+            } catch (prodErr) {
+                console.warn("⚠️ Impossible de reclasser les produits:", prodErr);
+            }
+        }
+    } catch (error) {
+        console.error("❌ Erreur deleteBrand:", error);
         throw error;
     }
 }
@@ -370,5 +561,11 @@ export default {
     deleteCategory,
     DEFAULT_CATEGORIES,
     CATEGORIES_DOC_ID,
+    getBrands,
+    addBrand,
+    updateBrand,
+    deleteBrand,
+    DEFAULT_BRANDS,
+    BRANDS_DOC_ID,
     db
 };

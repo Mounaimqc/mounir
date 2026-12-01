@@ -340,6 +340,93 @@
     #searchInput::placeholder { color: var(--gb-text-muted); }
     #searchInput:focus { outline: none; border-color: var(--gb-gold); box-shadow: 0 0 0 4px rgba(212,175,55,0.15); }
 
+    /* ========== BRANDS FILTER BAR ========== */
+    .brands-filter-wrapper {
+      margin-top: 24px;
+      text-align: center;
+    }
+    .brands-filter-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--gb-text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: 'Montserrat', sans-serif;
+    }
+    .brands-filter-title i { color: var(--gb-gold); }
+    .brands-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--gb-white);
+      border: 1.5px solid #e0e0e0;
+      border-radius: 50px;
+      color: var(--gb-text-dark);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .brand-pill:hover {
+      border-color: var(--gb-gold);
+      color: var(--gb-gold);
+      transform: translateY(-2px);
+    }
+    .brand-pill.active {
+      background: var(--gb-gold);
+      border-color: var(--gb-gold);
+      color: var(--gb-white);
+      box-shadow: 0 4px 12px rgba(220, 20, 60, 0.3);
+    }
+    .brand-pill img {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: contain;
+      background: #fff;
+    }
+    .brand-pill-count {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 20px;
+      background: rgba(0,0,0,0.08);
+      font-weight: 700;
+    }
+    .brand-pill.active .brand-pill-count {
+      background: rgba(255,255,255,0.25);
+      color: #fff;
+    }
+    .product-meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .product-brand-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #111;
+      color: #fff;
+    }
+
     /* ========== PRODUCTS GRID ========== */
     .products-grid {
       max-width: 1400px; margin: 0 auto 80px; padding: 0 24px;
@@ -703,11 +790,19 @@
     </div>
   </section>
 
-  <!-- Search Bar -->
+  <!-- Search Bar & Brand Filter -->
   <div class="shop-controls">
     <div class="search-container">
       <i class="fa-solid fa-magnifying-glass"></i>
       <input type="text" id="searchInput" placeholder="Rechercher votre supplément explosif...">
+    </div>
+    <div class="brands-filter-wrapper" id="brandFilterBar" style="display:none;">
+      <div class="brands-filter-title">
+        <i class="fa-solid fa-award"></i> Filtrer par marque
+      </div>
+      <div class="brands-filter-pills" id="brandFilterPills">
+        <button type="button" class="brand-pill active" data-brand="all">Toutes les marques</button>
+      </div>
     </div>
   </div>
 

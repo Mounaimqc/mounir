@@ -56,7 +56,7 @@
             box-shadow: var(--shadow); margin-bottom: 24px; display: flex; flex-wrap: wrap;
             gap: 16px; align-items: center; justify-content: space-between;
         }
-        .filters { display: flex; gap: 12px; flex: 1; max-width: 500px; }
+        .filters { display: flex; gap: 12px; flex: 1; max-width: 720px; flex-wrap: wrap; }
         .input-group { position: relative; flex: 1; }
         .input-group i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light) }
         .input-group input, .input-group select {
@@ -218,6 +218,7 @@
             <li class="nav-item"><a href="admin.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
             <li class="nav-item"><a href="gerer-produits.html" class="nav-link active"><i class="fa-solid fa-boxes-stacked"></i> Gérer les Produits</a></li>
             <li class="nav-item"><a href="javascript:void(0)" onclick="openCategoriesModal()" class="nav-link"><i class="fa-solid fa-tags"></i> Catégories</a></li>
+            <li class="nav-item"><a href="javascript:void(0)" onclick="openBrandsModal()" class="nav-link"><i class="fa-solid fa-award"></i> Marques</a></li>
             <li class="nav-item"><a href="index.html" class="nav-link" target="_blank"><i class="fa-solid fa-store"></i> Voir le Site</a></li>
             <li class="nav-item"><a href="login.html" class="nav-link"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</a></li>
         </ul>
@@ -248,6 +249,7 @@
             <div class="filters">
                 <div class="input-group"><i class="fa-solid fa-search"></i><input type="text" id="searchInput" placeholder="Rechercher par nom..."></div>
                 <div class="input-group">
+                    <i class="fa-solid fa-tags"></i>
                     <select id="filterCategory">
                         <option value="">Toutes les catégories</option>
                         <option value="Protéines whey">Protéines whey</option>
@@ -258,9 +260,16 @@
                         <option value="Autre">Autre</option>
                     </select>
                 </div>
+                <div class="input-group">
+                    <i class="fa-solid fa-award"></i>
+                    <select id="filterBrand">
+                        <option value="">Toutes les marques</option>
+                    </select>
+                </div>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                 <button class="btn btn-outline" onclick="openCategoriesModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight: 600;"><i class="fa-solid fa-tags"></i> Gérer les catégories</button>
+                <button class="btn btn-outline" onclick="openBrandsModal()" style="border-color: #10b981; color: #10b981; font-weight: 600;"><i class="fa-solid fa-award"></i> Gérer les marques</button>
                 <button class="btn btn-outline" onclick="clearFilters()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
             </div>
         </div>
@@ -272,13 +281,14 @@
                         <th>Image</th>
                         <th>Nom</th>
                         <th>Catégorie</th>
+                        <th>Marque</th>
                         <th>Prix</th>
                         <th>Stock</th>
                         <th>Action</th>
                     </tr>
                 </thead>
                 <tbody id="productsTableBody">
-                    <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-light)"><i class="fa-solid fa-circle-notch fa-spin"></i> Chargement...</td></tr>
+                    <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-light)"><i class="fa-solid fa-circle-notch fa-spin"></i> Chargement...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -338,17 +348,25 @@
                         </p>
                     </div>
                     
-                    <div class="form-group">
-                        <label class="form-label">Catégorie *</label>
-                        <select id="editProductCategory" class="form-control" required>
-                            <option value="">Sélectionner...</option>
-                            <option value="Protéines whey">Protéines whey</option>
-                            <option value="Masse / Gainer">Masse / Gainer</option>
-                            <option value="Acide aminé">Acide aminé</option>
-                            <option value="Force / Energie">Force / Energie</option>
-                            <option value="Brûleur de graisse">Brûleur de graisse</option>
-                            <option value="Autre">Autre</option>
-                        </select>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Catégorie *</label>
+                            <select id="editProductCategory" class="form-control" required>
+                                <option value="">Sélectionner...</option>
+                                <option value="Protéines whey">Protéines whey</option>
+                                <option value="Masse / Gainer">Masse / Gainer</option>
+                                <option value="Acide aminé">Acide aminé</option>
+                                <option value="Force / Energie">Force / Energie</option>
+                                <option value="Brûleur de graisse">Brûleur de graisse</option>
+                                <option value="Autre">Autre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Marque</label>
+                            <select id="editProductBrand" class="form-control">
+                                <option value="">Sélectionner une marque...</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Description</label>
@@ -500,9 +518,126 @@
         </div>
     </div>
 
+    <!-- Brands (Marques) Management Modal -->
+    <div class="modal-overlay" id="brandsModal">
+        <div class="modal" style="max-width: 750px;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-award" style="color: #10b981; font-size: 1.3rem;"></i>
+                    <h3 style="margin: 0;">Gestion des Marques de Produits</h3>
+                </div>
+                <button class="close-modal" onclick="closeBrandsModal()" aria-label="Fermer">&times;</button>
+            </div>
+            <div class="modal-body">
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid var(--border);">
+                    <div>
+                        <p style="color: var(--text-light); font-size: 0.85rem; margin: 0;">Gérez les marques de vos produits (ajouter, modifier, supprimer).</p>
+                        <span id="brandCountBadge" style="display: inline-block; font-size: 0.75rem; font-weight: 700; color: #10b981; background: rgba(16, 185, 129, 0.15); padding: 2px 10px; border-radius: 12px; margin-top: 5px;">0 marque</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="btnShowAddBrand" onclick="toggleBrandForm(true)">
+                        <i class="fa-solid fa-plus"></i> Nouvelle Marque
+                    </button>
+                </div>
+
+                <!-- Add/Edit Brand Form -->
+                <div id="brandFormContainer" style="display: none; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 24px; animation: fadeIn 0.2s;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <h4 id="brandFormTitle" style="font-size: 1rem; color: var(--text); display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-circle-plus" style="color: var(--primary);"></i> Ajouter une marque
+                        </h4>
+                        <button type="button" onclick="toggleBrandForm(false)" style="background: none; border: none; color: var(--text-light); cursor: pointer; font-size: 1.1rem;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <form id="brandForm" onsubmit="handleBrandSubmit(event)">
+                        <input type="hidden" id="brandEditId">
+                        <input type="hidden" id="brandOldName">
+
+                        <div class="form-group">
+                            <label class="form-label">Nom de la marque *</label>
+                            <input type="text" id="brandNameInput" class="form-control" placeholder="Ex: Optimum Nutrition, MuscleTech, BSN..." required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Logo / Image de la marque (Optionnelle)</label>
+                            <div class="image-mode-toggle">
+                                <button type="button" id="brandImageModeUrl" class="btn btn-primary" onclick="setBrandImageMode('url')">
+                                    <i class="fa-solid fa-link"></i> URL
+                                </button>
+                                <button type="button" id="brandImageModeUpload" class="btn btn-outline" onclick="setBrandImageMode('upload')">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Upload
+                                </button>
+                            </div>
+
+                            <div id="brandImageUrlContainer">
+                                <input type="url" id="brandImageUrlInput" class="form-control" placeholder="https://example.com/logo.png">
+                            </div>
+
+                            <div id="brandImageUploadContainer" style="display: none;">
+                                <input type="file" id="brandImageFileInput" class="form-control" accept="image/*" style="padding: 8px; cursor: pointer;">
+                                <div id="brandImagePreviewContainer" class="image-preview-container" style="margin-top: 10px; display: none;">
+                                    <p style="font-size: 0.75rem; color: var(--text-light); margin-bottom: 4px;">Aperçu:</p>
+                                    <img id="brandPreviewImg" src="" alt="Aperçu marque" style="max-height: 100px; border-radius: var(--radius); border: 1px solid var(--border);">
+                                </div>
+                            </div>
+                            <input type="hidden" id="brandImageFinal">
+                            <p class="upload-hint"><i class="fa-solid fa-circle-info"></i> JPG, PNG ou WebP recommandé</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Description (Optionnelle)</label>
+                            <textarea id="brandDescInput" class="form-control" rows="2" placeholder="Courte description de la marque..."></textarea>
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+                            <button type="button" class="btn btn-outline" onclick="toggleBrandForm(false)">Annuler</button>
+                            <button type="submit" class="btn btn-primary" id="btnSaveBrandSubmit">
+                                <i class="fa-solid fa-check"></i> Enregistrer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Brands List Search -->
+                <div style="margin-bottom: 14px; position: relative;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: 0.85rem;"></i>
+                    <input type="text" id="brandSearchInput" class="form-control" placeholder="Filtrer les marques..." style="padding-left: 36px; font-size: 0.85rem;" oninput="filterBrandsList()">
+                </div>
+
+                <!-- Brands Table -->
+                <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border); background: var(--surface);">
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light); width: 60px;">Logo</th>
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light);">Nom</th>
+                                <th style="padding: 10px 14px; text-align: left; font-size: 0.75rem; color: var(--text-light); width: 100px;">Produits</th>
+                                <th style="padding: 10px 14px; text-align: right; font-size: 0.75rem; color: var(--text-light); width: 110px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="brandsTableBody">
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: 30px; color: var(--text-light);">
+                                    <i class="fa-solid fa-circle-notch fa-spin" style="margin-right: 8px;"></i> Chargement des marques...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeBrandsModal()">Fermer</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="firebase-config.js"></script>
     <script type="module" src="db-service.js"></script>
     <script type="module" src="categories-manager.js"></script>
+    <script type="module" src="brands-manager.js"></script>
     <script type="module" src="gerer-produits.js"></script>
     
     <!-- Scripts Responsive -->
@@ -521,10 +656,14 @@
         document.getElementById('categoriesModal').addEventListener('click', (e) => {
             if (e.target.id === 'categoriesModal') closeCategoriesModal();
         });
+        document.getElementById('brandsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'brandsModal') closeBrandsModal();
+        });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeEditProductModal();
                 closeCategoriesModal();
+                closeBrandsModal();
                 if (window.innerWidth <= 1024) document.querySelector('.sidebar').classList.remove('active');
             }
         });

@@ -476,6 +476,7 @@
                     const pName = product.name || 'Produit';
                     const pImage = product.image || 'https://via.placeholder.com/600x600?text=Produit';
                     const pCategory = product.category || 'Catégorie';
+                    const pBrand = product.brand || '';
                     const pPrice = parseFloat(product.price) || 0;
                     const pDesc = (product.description || '').replace(/\n/g, '<br>');
                     const pQty = parseInt(product.quantity) || 0;
@@ -504,7 +505,10 @@
                             <img id="main-product-image" src="${pImage}" alt="${pName}" onerror="this.src='https://via.placeholder.com/600x600?text=Produit'">
                         </div>
                         <div class="product-details">
-                            <div class="category">${pCategory}</div>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+                                <div class="category" style="margin-bottom:0;">${pCategory}</div>
+                                ${pBrand ? `<span style="background:#111; color:#fff; padding:4px 12px; border-radius:4px; font-size:0.8rem; font-weight:700; text-transform:uppercase; letter-spacing:1px;">${pBrand}</span>` : ''}
+                            </div>
                             <h1>${pName}</h1>
                             <div class="price">${pPrice.toFixed(2)} DA</div>
                             ${stockHTML}

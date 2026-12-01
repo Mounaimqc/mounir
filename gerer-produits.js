@@ -13,7 +13,7 @@ function loadProducts() {
     const tbody = document.getElementById('productsTableBody');
     if (!tbody) return;
 
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px"><i class="fa-solid fa-circle-notch fa-spin"></i> Chargement...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px"><i class="fa-solid fa-circle-notch fa-spin"></i> Chargement...</td></tr>`;
 
     const q = query(collection(db, "produits"));
 
@@ -21,19 +21,19 @@ function loadProducts() {
         allProducts = [];
         snapshot.forEach(docSnap => {
             const data = docSnap.data();
-            if (docSnap.id === '__categories_config__' || data.isSystemConfig) return;
+            if (docSnap.id === '__categories_config__' || docSnap.id === '__brands_config__' || data.isSystemConfig) return;
             allProducts.push({ id: docSnap.id, ...data });
         });
 
         allProducts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-        displayProducts(allProducts);
+        filterProducts();
 
         if (allProducts.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-light)">Aucun produit enregistré</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-light)">Aucun produit enregistré</td></tr>`;
         }
     }, (error) => {
         console.error("❌ Erreur Firebase:", error);
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--danger)">Erreur: ${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--danger)">Erreur: ${error.message}</td></tr>`;
     });
 }
 
@@ -42,7 +42,7 @@ function displayProducts(products) {
     if (!tbody) return;
 
     if (products.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-light)">Aucun produit trouvé</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-light)">Aucun produit trouvé</td></tr>`;
         return;
     }
 
@@ -59,6 +59,7 @@ function displayProducts(products) {
         <td>${imagePreview}</td>
         <td style="font-weight:600">${p.name || 'Sans nom'}</td>
         <td><span style="font-size:.85rem;color:var(--primary);">${p.category || '-'}</span></td>
+        <td><span style="font-size:.85rem;color:#10b981;font-weight:600;">${p.brand || '-'}</span></td>
         <td style="font-weight:600">${(parseFloat(p.price) || 0).toFixed(2)} DA</td>
         <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
         <td>
@@ -76,10 +77,15 @@ function displayProducts(products) {
 function filterProducts() {
     const search = document.getElementById('searchInput')?.value.toLowerCase() || '';
     const category = document.getElementById('filterCategory')?.value || '';
+    const brand = document.getElementById('filterBrand')?.value || '';
 
     const filtered = allProducts.filter(p => {
-        const matchSearch = p.name?.toLowerCase().includes(search) || p.description?.toLowerCase().includes(search);
-        return matchSearch && (!category || p.category === category);
+        const matchSearch = p.name?.toLowerCase().includes(search) ||
+            p.description?.toLowerCase().includes(search) ||
+            p.brand?.toLowerCase().includes(search);
+        const matchCat = !category || p.category === category;
+        const matchBrand = !brand || p.brand === brand;
+        return matchSearch && matchCat && matchBrand;
     });
     displayProducts(filtered);
 }
@@ -87,6 +93,7 @@ function filterProducts() {
 function clearFilters() {
     if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
     if (document.getElementById('filterCategory')) document.getElementById('filterCategory').value = '';
+    if (document.getElementById('filterBrand')) document.getElementById('filterBrand').value = '';
     filterProducts();
 }
 
@@ -281,6 +288,17 @@ function openEditProductModal(id) {
     document.getElementById('editProductImage').value = p.image || '';
     document.getElementById('editProductImageFinal').value = p.image || '';
     document.getElementById('editProductCategory').value = p.category || '';
+    const brandSelect = document.getElementById('editProductBrand');
+    if (brandSelect) {
+        const brandVal = p.brand || '';
+        if (brandVal && !Array.from(brandSelect.options).some(opt => opt.value === brandVal)) {
+            const opt = document.createElement('option');
+            opt.value = brandVal;
+            opt.textContent = brandVal;
+            brandSelect.appendChild(opt);
+        }
+        brandSelect.value = brandVal;
+    }
     document.getElementById('editProductDescription').value = p.description || '';
     document.getElementById('editProductQuantity').value = p.quantity !== undefined ? p.quantity : 10;
     document.getElementById('editProductPrice').value = p.price || 0;
@@ -361,6 +379,7 @@ document.getElementById('editProductForm')?.addEventListener('submit', async (e)
         const id = document.getElementById('editProductId').value;
         const name = document.getElementById('editProductName').value.trim();
         const category = document.getElementById('editProductCategory').value;
+        const brand = document.getElementById('editProductBrand')?.value || '';
         const description = document.getElementById('editProductDescription').value.trim();
         const quantity = parseInt(document.getElementById('editProductQuantity').value) || 0;
         const price = parseFloat(document.getElementById('editProductPrice').value);
@@ -415,7 +434,7 @@ document.getElementById('editProductForm')?.addEventListener('submit', async (e)
         }
 
         await updateDoc(doc(db, "produits", id), {
-            name, image: imageUrl, category, description, price, quantity, flavors
+            name, image: imageUrl, category, brand, description, price, quantity, flavors
         });
         
         showNotification('✅ Produit mis à jour!', 'success');
@@ -438,6 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadProducts();
     document.getElementById('searchInput')?.addEventListener('input', filterProducts);
     document.getElementById('filterCategory')?.addEventListener('change', filterProducts);
+    document.getElementById('filterBrand')?.addEventListener('change', filterProducts);
     setupEditImageUploadUI();
 });
 

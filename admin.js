@@ -475,6 +475,7 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
   try {
     const name = document.getElementById('productName')?.value.trim();
     const category = document.getElementById('productCategory')?.value;
+    const brand = document.getElementById('productBrand')?.value;
     const description = document.getElementById('productDescription')?.value.trim();
     const quantity = parseInt(document.getElementById('productQuantity')?.value) || 0;
     const price = parseFloat(document.getElementById('productPrice')?.value);
@@ -491,7 +492,7 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
       imageUrl = document.getElementById('productImage')?.value.trim();
     }
     
-    if (!name || !imageUrl || !category || isNaN(price) || price <= 0) {
+    if (!name || !imageUrl || !category || !brand || isNaN(price) || price <= 0) {
       throw new Error('Veuillez remplir tous les champs obligatoires');
     }
     
@@ -528,7 +529,7 @@ document.getElementById('addProductForm')?.addEventListener('submit', async (e) 
     }
     
     const { addProduct } = await import('./db-service.js');
-    await addProduct({ name, image: imageUrl, category, description: description || '', price, quantity, flavors, dateAdded: new Date().toISOString() });
+    await addProduct({ name, image: imageUrl, category, brand, description: description || '', price, quantity, flavors, dateAdded: new Date().toISOString() });
     
     showNotification('✅ Produit ajouté avec succès!', 'success');
     closeAddProductModal();
