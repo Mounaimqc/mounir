@@ -21,7 +21,7 @@ function loadProducts() {
         allProducts = [];
         snapshot.forEach(docSnap => {
             const data = docSnap.data();
-            if (docSnap.id === '__categories_config__' || docSnap.id === '__brands_config__' || data.isSystemConfig) return;
+            if (docSnap.id === 'config_categories' || docSnap.id === 'config_brands' || data.isSystemConfig) return;
             allProducts.push({ id: docSnap.id, ...data });
         });
 

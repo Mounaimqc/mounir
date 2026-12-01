@@ -166,7 +166,7 @@ export async function getProductById(id) {
 // 📁 CATEGORIES SERVICE
 // ============================================
 
-export const CATEGORIES_DOC_ID = "__categories_config__";
+export const CATEGORIES_DOC_ID = "config_categories";
 
 export const DEFAULT_CATEGORIES = [
     { id: "cat_default_0", name: "Protéines whey", image: "https://goldenbody.dz/web/image/product.public.category/54/image_1920", description: "Protéines de qualité supérieure" },
@@ -191,7 +191,7 @@ async function saveCategoriesList(items) {
 }
 
 /**
- * Get all categories from Firestore (stored in produits/__categories_config__)
+ * Get all categories from Firestore (stored in produits/config_categories)
  * @returns {Promise<Array>} - Array of categories
  */
 export async function getCategories() {
@@ -357,7 +357,7 @@ export async function deleteCategory(id, categoryName = null) {
 // 🏷️ BRANDS (MARQUES) SERVICE
 // ============================================
 
-export const BRANDS_DOC_ID = "__brands_config__";
+export const BRANDS_DOC_ID = "config_brands";
 
 export const DEFAULT_BRANDS = [
     { id: "brand_default_0", name: "Optimum Nutrition", image: "", description: "Leader mondial de la nutrition sportive" },
@@ -384,7 +384,7 @@ async function saveBrandsList(items) {
 }
 
 /**
- * Get all brands from Firestore (stored in produits/__brands_config__)
+ * Get all brands from Firestore (stored in produits/config_brands)
  * @returns {Promise<Array>} - Array of brands
  */
 export async function getBrands() {
